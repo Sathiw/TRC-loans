@@ -1,0 +1,707 @@
+<!DOCTYPE html>
+<html lang="en" class="dark h-full">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>TRC Library Management System</title>
+    <!-- Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- FontAwesome for gorgeous icons -->
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <!-- Google Fonts: Inter -->
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&display=swap" rel="stylesheet">
+    <script>
+        tailwind.config = {
+            darkMode: 'class',
+            theme: {
+                extend: {
+                    fontFamily: {
+                        sans: ['Inter', 'sans-serif'],
+                    },
+                    colors: {
+                        darkBg: '#0f172a',
+                        darkCard: '#1e293b',
+                        lightBg: '#f8fafc',
+                        lightCard: '#ffffff',
+                        maroon: {
+                            600: '#831843',
+                            700: '#701a3c',
+                            800: '#500724'
+                        }
+                    }
+                }
+            }
+        }
+    </script>
+    <style>
+        body {
+            font-family: 'Inter', sans-serif;
+            transition: background-color 0.3s ease, color 0.3s ease;
+        }
+        .glow-btn {
+            box-shadow: 0 0 20px rgba(131, 24, 67, 0.4);
+            transition: all 0.3s ease;
+        }
+        .glow-btn:hover {
+            box-shadow: 0 0 30px rgba(234, 179, 8, 0.6);
+            transform: translateY(-1px);
+        }
+        .glass-panel {
+            backdrop-filter: blur(16px);
+            transition: all 0.3s ease;
+        }
+    </style>
+</head>
+<body class="bg-slate-900 text-slate-100 min-h-screen relative overflow-x-hidden">
+
+    <canvas id="bgCanvas" class="fixed inset-0 pointer-events-none z-0 opacity-30"></canvas>
+
+    <!-- Header -->
+    <header class="relative z-20 sticky top-0 border-b border-slate-800 bg-slate-900/90 backdrop-blur-md px-4 lg:px-8 py-3.5">
+        <div class="max-w-7xl mx-auto flex items-center justify-between gap-4">
+            <div class="flex items-center space-x-3">
+                <div class="w-11 h-11 rounded-xl bg-gradient-to-tr from-rose-900 via-maroon-700 to-amber-500 flex items-center justify-center text-white font-bold text-xl shadow-lg">
+                    <i class="fa-solid fa-book-open-reader"></i>
+                </div>
+                <div>
+                    <h1 class="font-bold text-base lg:text-xl tracking-tight bg-gradient-to-r from-amber-400 via-rose-300 to-white bg-clip-text text-transparent">
+                        TRC Library Management
+                    </h1>
+                    <p class="text-xs text-slate-400">Cozy Digital Catalog & Inventory Portal</p>
+                </div>
+            </div>
+
+            <div class="flex items-center space-x-3">
+                <!-- Theme Toggle Button -->
+                <button id="themeToggleBtn" onclick="toggleTheme()" class="p-2.5 rounded-xl border border-slate-700 bg-slate-800 hover:bg-slate-700 transition flex items-center justify-center text-amber-400 shadow-sm" title="Toggle Theme">
+                    <i id="themeIcon" class="fa-solid fa-sun text-lg"></i>
+                </button>
+                <!-- Quick Add Book Button -->
+                <button onclick="openGithubEditor()" class="px-4 py-2 bg-gradient-to-r from-rose-800 to-amber-600 hover:from-rose-700 hover:to-amber-500 text-white rounded-xl font-medium text-sm flex items-center space-x-2 glow-btn shadow-md">
+                    <i class="fa-solid fa-plus"></i>
+                    <span class="hidden sm:inline">Add Book</span>
+                </button>
+            </div>
+        </div>
+    </header>
+
+    <nav class="relative z-20 max-w-7xl mx-auto px-4 lg:px-8 mt-6">
+        <div class="flex space-x-2 overflow-x-auto pb-2 border-b border-slate-800">
+            <button onclick="switchTab('dashboard')" id="nav-dashboard" class="tab-btn px-4 py-2.5 rounded-xl font-medium text-sm flex items-center space-x-2 transition bg-rose-900 text-white shadow-md">
+                <i class="fa-solid fa-chart-pie"></i>
+                <span>Dashboard</span>
+            </button>
+            <button onclick="switchTab('inventory')" id="nav-inventory" class="tab-btn px-4 py-2.5 rounded-xl font-medium text-sm flex items-center space-x-2 transition text-slate-400 hover:bg-slate-800 hover:text-white">
+                <i class="fa-solid fa-books"></i>
+                <span>Book Management (<span id="bookCountBadge">0</span>)</span>
+            </button>
+            <button onclick="switchTab('borrowed')" id="nav-borrowed" class="tab-btn px-4 py-2.5 rounded-xl font-medium text-sm flex items-center space-x-2 transition text-slate-400 hover:bg-slate-800 hover:text-white">
+                <i class="fa-solid fa-hand-holding-hand"></i>
+                <span>Borrowed Panel (<span id="borrowedCountBadge">0</span>)</span>
+            </button>
+            <button onclick="switchTab('history')" id="nav-history" class="tab-btn px-4 py-2.5 rounded-xl font-medium text-sm flex items-center space-x-2 transition text-slate-400 hover:bg-slate-800 hover:text-white">
+                <i class="fa-solid fa-list"></i>
+                <span>Loan History</span>
+            </button>
+        </div>
+    </nav>
+
+    <main class="relative z-20 max-w-7xl mx-auto px-4 lg:px-8 py-6">
+
+        <!-- DASHBOARD TAB -->
+        <div id="tab-dashboard" class="tab-content space-y-6">
+            <div class="grid grid-cols-1 md:grid-cols-4 gap-4">
+                <div class="glass-panel bg-slate-800/90 p-5 rounded-2xl shadow-lg border border-slate-700/80">
+                    <div class="flex items-center justify-between">
+                        <div>
+                            <p class="text-xs uppercase tracking-wider text-slate-400 font-semibold">Total Books</p>
+                            <h3 id="statTotalBooks" class="text-3xl font-bold mt-1 text-amber-400">0</h3>
+                        </div>
+                        <div class="w-12 h-12 rounded-xl bg-amber-500/10 text-amber-400 flex items-center justify-center text-xl">
+                            <i class="fa-solid fa-book"></i>
+                        </div>
+                    </div>
+                </div>
+                <div class="glass-panel bg-slate-800/90 p-5 rounded-2xl shadow-lg border border-slate-700/80">
+                    <div class="flex items-center justify-between">
+                        <div>
+                            <p class="text-xs uppercase tracking-wider text-slate-400 font-semibold">Available Books</p>
+                            <h3 id="statAvailable" class="text-3xl font-bold mt-1 text-emerald-400">0</h3>
+                        </div>
+                        <div class="w-12 h-12 rounded-xl bg-emerald-500/10 text-emerald-400 flex items-center justify-center text-xl">
+                            <i class="fa-solid fa-circle-check"></i>
+                        </div>
+                    </div>
+                </div>
+                <div class="glass-panel bg-slate-800/90 p-5 rounded-2xl shadow-lg border border-slate-700/80">
+                    <div class="flex items-center justify-between">
+                        <div>
+                            <p class="text-xs uppercase tracking-wider text-slate-400 font-semibold">Borrowed Out</p>
+                            <h3 id="statBorrowed" class="text-3xl font-bold mt-1 text-rose-400">0</h3>
+                        </div>
+                        <div class="w-12 h-12 rounded-xl bg-rose-500/10 text-rose-400 flex items-center justify-center text-xl">
+                            <i class="fa-solid fa-clock-rotate-left"></i>
+                        </div>
+                    </div>
+                </div>
+                <div class="glass-panel bg-slate-800/90 p-5 rounded-2xl shadow-lg border border-slate-700/80">
+                    <div class="flex items-center justify-between">
+                        <div>
+                            <p class="text-xs uppercase tracking-wider text-slate-400 font-semibold">Sinhala & English</p>
+                            <h3 id="statSinhala" class="text-3xl font-bold mt-1 text-purple-400">0</h3>
+                        </div>
+                        <div class="w-12 h-12 rounded-xl bg-purple-500/10 text-purple-400 flex items-center justify-center text-xl">
+                            <i class="fa-solid fa-language"></i>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <div class="grid grid-cols-1 lg:grid-cols-3 gap-6">
+                <div class="lg:col-span-2 glass-panel bg-slate-800/90 p-6 rounded-2xl shadow-lg border border-slate-700/80 space-y-4">
+                    <h2 class="text-lg font-bold flex items-center space-x-2 text-amber-300">
+                        <i class="fa-solid fa-heart text-rose-500"></i>
+                        <span>Welcome to TRC Library System</span>
+                    </h2>
+                    <p class="text-slate-300 text-sm leading-relaxed">
+                        Manage your school's library with our cozy maroon and golden-yellow theme. Easily search through thousands of English and <strong class="text-amber-400">Sinhala</strong> books and track student loans. Books are listed from books.csv on GitHub.
+                    </p>
+                    <div class="grid grid-cols-1 sm:grid-cols-2 gap-4 pt-2">
+                        <button onclick="switchTab('inventory')" class="p-4 rounded-xl border border-slate-700 bg-slate-900/50 hover:border-amber-500 transition text-left group">
+                            <div class="text-amber-400 font-semibold text-sm flex items-center justify-between mb-1">
+                                <span>Book Management</span>
+                                <i class="fa-solid fa-arrow-right group-hover:translate-x-1 transition"></i>
+                            </div>
+                            <p class="text-xs text-slate-400">Search books, issue to students, or add missing titles.</p>
+                        </button>
+                        <button onclick="switchTab('borrowed')" class="p-4 rounded-xl border border-slate-700 bg-slate-900/50 hover:border-rose-500 transition text-left group">
+                            <div class="text-rose-400 font-semibold text-sm flex items-center justify-between mb-1">
+                                <span>Student Borrowed Panel</span>
+                                <i class="fa-solid fa-arrow-right group-hover:translate-x-1 transition"></i>
+                            </div>
+                            <p class="text-xs text-slate-400">View student names, class details, and active loans.</p>
+                        </button>
+                    </div>
+                </div>
+
+                <div class="glass-panel bg-slate-800/90 p-6 rounded-2xl shadow-lg border border-slate-700/80 flex flex-col justify-between">
+                    <div>
+                        <h3 class="font-bold text-base mb-3 flex items-center space-x-2 text-amber-400">
+                            <i class="fa-solid fa-bolt text-amber-400"></i>
+                            <span>Quick Issue Book</span>
+                        </h3>
+                        <p class="text-xs text-slate-400 mb-4">Assign an available book to a student instantly.</p>
+                        <div class="space-y-3">
+                            <div>
+                                <label class="block text-xs font-medium text-slate-400 mb-1">Select Available Book</label>
+                                <select id="quickBorrowBookSelect" class="w-full bg-slate-900 border border-slate-700 rounded-xl px-3 py-2 text-sm focus:outline-none focus:border-amber-500">
+                                    <option value="">-- Choose Book --</option>
+                                </select>
+                            </div>
+                            <div>
+                                <label class="block text-xs font-medium text-slate-400 mb-1">Student Name, Class & ID</label>
+                                <input type="text" id="quickBorrowStudent" placeholder="e.g. Kasun Perera (Grade 10-A)" class="w-full bg-slate-900 border border-slate-700 rounded-xl px-3 py-2 text-sm focus:outline-none focus:border-amber-500">
+                            </div>
+                        </div>
+                    </div>
+                    <button onclick="handleQuickBorrow()" class="mt-6 w-full py-2.5 bg-gradient-to-r from-rose-800 to-amber-600 hover:from-rose-700 hover:to-amber-500 text-white font-medium rounded-xl text-sm shadow-md transition">
+                        Issue Book to Student
+                    </button>
+                </div>
+            </div>
+        </div>
+
+        <!-- INVENTORY / BOOK MANAGEMENT TAB -->
+        <div id="tab-inventory" class="tab-content hidden space-y-6">
+            <div class="glass-panel bg-slate-800/90 p-4 rounded-2xl shadow-lg border border-slate-700/80 flex flex-col sm:flex-row items-center justify-between gap-4">
+                <div class="relative w-full sm:w-96">
+                    <span class="absolute inset-y-0 left-0 flex items-center pl-3 text-slate-400">
+                        <i class="fa-solid fa-search"></i>
+                    </span>
+                    <input type="text" id="searchInput" oninput="renderInventory()" placeholder="Search by title, author, or Sinhala text..." class="w-full bg-slate-900 border border-slate-700 rounded-xl pl-10 pr-4 py-2.5 text-sm focus:outline-none focus:border-amber-500">
+                </div>
+                <div class="flex items-center space-x-3 w-full sm:w-auto justify-end">
+                    <select id="filterCategory" onchange="renderInventory()" class="bg-slate-900 border border-slate-700 rounded-xl px-3 py-2.5 text-sm focus:outline-none focus:border-amber-500">
+                        <option value="ALL">All Categories</option>
+                        <option value="Sinhala Literature">Sinhala Literature</option>
+                        <option value="English Fiction">English Fiction</option>
+                        <option value="Science & Math">Science & Math</option>
+                        <option value="History">History</option>
+                        <option value="Textbook">Textbook</option>
+                    </select>
+                    <button onclick="openGithubEditor()" class="px-4 py-2.5 bg-gradient-to-r from-rose-800 to-amber-600 hover:from-rose-700 hover:to-amber-500 text-white rounded-xl font-medium text-sm flex items-center space-x-2 shadow-md transition">
+                        <i class="fa-solid fa-plus"></i>
+                        <span>Add Book</span>
+                    </button>
+                </div>
+            </div>
+
+            <!-- Inventory Table -->
+            <div class="glass-panel bg-slate-800/90 rounded-2xl shadow-lg border border-slate-700/80 overflow-hidden">
+                <div class="overflow-x-auto">
+                    <table class="w-full text-left border-collapse">
+                        <thead>
+                            <tr class="border-b border-slate-700 bg-slate-900/60 text-xs font-semibold text-slate-400 uppercase tracking-wider">
+                                <th class="p-4">Accession #</th>
+                                <th class="p-4">Book Title (English / Sinhala)</th>
+                                <th class="p-4">Author</th>
+                                <th class="p-4">Category</th>
+                                <th class="p-4">Status</th>
+                                <th class="p-4 text-right">Actions</th>
+                            </tr>
+                        </thead>
+                        <tbody id="inventoryTableBody" class="divide-y divide-slate-700/60 text-sm">
+                            <!-- Populated dynamically -->
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+        </div>
+
+        <!-- BORROWED BOOKS PANEL TAB -->
+        <div id="tab-borrowed" class="tab-content hidden space-y-6">
+            <div class="glass-panel bg-slate-800/90 p-6 rounded-2xl shadow-lg border border-slate-700/80">
+                <div class="flex items-center justify-between mb-4">
+                    <div>
+                        <h2 class="text-lg font-bold text-amber-300">Student Borrowed Book Panel</h2>
+                        <p class="text-xs text-slate-400">Detailed student records, class names, and active checkouts.</p>
+                    </div>
+                </div>
+                <div class="overflow-x-auto">
+                    <table class="w-full text-left border-collapse">
+                        <thead>
+                            <tr class="border-b border-slate-700 bg-slate-900/60 text-xs font-semibold text-slate-400 uppercase tracking-wider">
+                                <th class="p-4">Book Title</th>
+                                <th class="p-4">Student Name, Class & Details</th>
+                                <th class="p-4">Issue Date</th>
+                                <th class="p-4">Status</th>
+                                <th class="p-4 text-right">Action</th>
+                            </tr>
+                        </thead>
+                        <tbody id="borrowedTableBody" class="divide-y divide-slate-700/60 text-sm">
+                            <!-- Populated dynamically -->
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+        </div>
+
+            <div id="tab-history" class="tab-content hidden space-y-6">
+            <div class="bg-slate-800/90 p-6 rounded-2xl border border-slate-700 space-y-3">
+                <h2 class="text-lg font-bold text-amber-300">Connect private GitHub repository</h2>
+                <p id="ghStatus" class="text-xs text-slate-400"></p>
+                <input id="ghRepo" placeholder="username/trc-loans" class="w-full bg-slate-900 border border-slate-700 rounded-xl px-3 py-2 text-sm">
+                <input id="ghToken" type="password" placeholder="Fine-grained access token" class="w-full bg-slate-900 border border-slate-700 rounded-xl px-3 py-2 text-sm">
+                <button onclick="connectGithub()" class="px-4 py-2 rounded-xl border border-slate-700 text-sm hover:bg-slate-700">Connect</button>
+                <button onclick="disconnectGithub()" class="px-4 py-2 rounded-xl border border-slate-700 text-sm hover:bg-slate-700">Disconnect</button>
+                <button onclick="loadLoans()" class="px-4 py-2 rounded-xl border border-slate-700 text-sm hover:bg-slate-700">Refresh</button>
+            </div>
+            <div class="bg-slate-800/90 rounded-2xl border border-slate-700 overflow-x-auto">
+                <table class="w-full text-left text-sm">
+                    <thead><tr class="text-xs uppercase text-slate-400"><th class="p-3">Book</th><th class="p-3">Student</th><th class="p-3">Issued</th><th class="p-3">Returned</th></tr></thead>
+                    <tbody id="historyTableBody" class="divide-y divide-slate-700"></tbody>
+                </table>
+            </div>
+        </div>
+    </main>
+
+    <!-- Custom Notification Modal (No alert() used) -->
+    <div id="notificationModal" class="fixed inset-0 z-50 flex items-center justify-center bg-black/70 backdrop-blur-sm hidden p-4">
+        <div class="glass-panel bg-slate-800 w-full max-w-sm rounded-2xl p-6 shadow-2xl border border-slate-700 text-center space-y-4">
+            <div id="notifIcon" class="w-14 h-14 rounded-2xl bg-amber-500/10 text-amber-400 flex items-center justify-center mx-auto text-2xl">
+                <i class="fa-solid fa-circle-info"></i>
+            </div>
+            <h3 id="notifTitle" class="font-bold text-lg text-white">Notification</h3>
+            <p id="notifMessage" class="text-sm text-slate-300">Message goes here...</p>
+            <button onclick="closeModal('notificationModal')" class="w-full py-2.5 bg-gradient-to-r from-rose-800 to-amber-600 text-white rounded-xl text-sm font-medium shadow-md transition">OK</button>
+        </div>
+    </div>
+
+    <script>
+        // Initial Book Database (Featuring both Sinhala and English books)
+        let books = [];
+        const CFG_KEY = 'trcGithub';
+        let cfg = null, records = [], loans = {}, busy = false;
+        try { cfg = JSON.parse(localStorage.getItem(CFG_KEY)); } catch (e) {}
+        const HEADER = ['AccessionNo','Title','Student','IssueDate','ReturnDate'];
+
+        async function gh(path, options = {}, c = cfg) {
+            const res = await fetch('https://api.github.com/repos/' + c.repo + path, {
+                ...options, cache: 'no-store',
+                headers: { Authorization: 'Bearer ' + c.token, Accept: 'application/vnd.github+json' }
+            });
+            if (!res.ok) { const err = new Error('GitHub error ' + res.status); err.status = res.status; throw err; }
+            return res.json();
+        }
+        const toB64 = t => btoa(Array.from(new TextEncoder().encode(t), b => String.fromCharCode(b)).join(''));
+        const fromB64 = t => new TextDecoder().decode(Uint8Array.from(atob(t.replace(/\s/g, '')), c => c.charCodeAt(0)));
+        const csvCell = v => {
+            let t = String(v);
+            if (/^[=+\-@]/.test(t)) t = "'" + t;
+            return /[",\r\n]/.test(t) ? '"' + t.replace(/"/g, '""') + '"' : t;
+        };
+
+        function useRecords(list) {
+            records = list;
+            loans = {};
+            records.filter(r => !r.returnDate).forEach(r => loans[r.accNo] = { borrower: r.student, issueDate: r.issueDate });
+        }
+        async function readLoans() {
+            try {
+                const file = await gh('/contents/loans.csv');
+                const list = parseCsv(fromB64(file.content)).slice(1).filter(r => r[0])
+                    .map(([accNo, title = '', student = '', issueDate = '', returnDate = '']) => ({ accNo, title, student, issueDate, returnDate }));
+                return { list, sha: file.sha };
+            } catch (e) {
+                if (e.status === 404) return { list: [], sha: undefined };
+                throw e;
+            }
+        }
+        // Re-reads the newest file, applies one change, then commits it
+        async function updateLoans(change, message) {
+            if (!cfg) { showNotification("Connect GitHub first", "Open the Loan History tab and connect your private repository.", false); return false; }
+            if (busy) { showNotification("Please wait", "The last change is still saving.", false); return false; }
+            busy = true;
+            try {
+                const { list, sha } = await readLoans();
+                const problem = change(list);
+                if (problem) { useRecords(list); applyLoans(); showNotification("Not saved", problem, false); return false; }
+                const rows = [HEADER, ...list.map(r => [r.accNo, r.title, r.student, r.issueDate, r.returnDate])];
+                const text = '\uFEFF' + rows.map(r => r.map(csvCell).join(',')).join('\n') + '\n';
+                await gh('/contents/loans.csv', { method: 'PUT', body: JSON.stringify({ message, content: toB64(text), sha }) });
+                useRecords(list); applyLoans();
+                return true;
+            } catch (e) {
+                showNotification("Not saved", e.message + ". Nothing was changed here. Check the connection and token, then try again.", false);
+                return false;
+            } finally { busy = false; }
+        }
+        function applyLoans() {
+            books.forEach(b => {
+                const l = loans[b.accNo];
+                b.status = l ? 'Borrowed' : 'Available';
+                b.borrower = l ? l.borrower : '';
+                b.issueDate = l ? l.issueDate : '';
+            });
+            updateDashboardStats(); renderInventory(); renderBorrowed(); renderHistory();
+        }
+        async function loadLoans() {
+            if (!cfg) return;
+            try { useRecords((await readLoans()).list); applyLoans(); }
+            catch (e) { showNotification("Loans not loaded", e.message + ". Books may show as available when they are not.", false); }
+        }
+        async function connectGithub() {
+            const next = { repo: document.getElementById('ghRepo').value.trim(), token: document.getElementById('ghToken').value.trim() };
+            try {
+                const info = await gh('', {}, next);
+                if (!info.private) { showNotification("Repository is public", "Student names would be visible to everyone. Use a private repository.", false); return; }
+                cfg = next;
+                localStorage.setItem(CFG_KEY, JSON.stringify(cfg));
+                document.getElementById('ghToken').value = '';
+                await loadLoans();
+                showNotification("Connected", "Loans will be saved to loans.csv in " + cfg.repo + ".");
+            } catch (e) { showNotification("Could not connect", e.message + ". Check the repository name and token.", false); }
+        }
+        function disconnectGithub() {
+            try { localStorage.removeItem(CFG_KEY); } catch (e) {}
+            cfg = null; useRecords([]); applyLoans();
+        }
+        function renderHistory() {
+            document.getElementById('ghStatus').innerText = cfg ? 'Connected to ' + cfg.repo : 'Not connected';
+            document.getElementById('historyTableBody').innerHTML = records.slice().reverse().map(r => `
+                <tr><td class="p-3">${esc(r.title)} <span class="text-xs text-amber-400 block">${esc(r.accNo)}</span></td>
+                <td class="p-3">${esc(r.student)}</td><td class="p-3">${esc(r.issueDate)}</td>
+                <td class="p-3">${r.returnDate ? esc(r.returnDate) : 'Still out'}</td></tr>`).join('')
+                || '<tr><td colspan="4" class="p-6 text-center text-slate-400">No loans recorded.</td></tr>';
+        }
+        const today = () => new Date().toLocaleDateString('en-CA');
+
+        const esc = v => String(v).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+
+        function parseCsv(text) {
+            const rows = []; let row = [], cell = '', quoted = false;
+            text = text.replace(/^\uFEFF/, '');
+            for (let i = 0; i < text.length; i++) {
+                const c = text[i];
+                if (quoted) {
+                    if (c === '"' && text[i+1] === '"') { cell += '"'; i++; }
+                    else if (c === '"') quoted = false;
+                    else cell += c;
+                } else if (c === '"' && cell === '') quoted = true;
+                else if (c === ',') { row.push(cell); cell = ''; }
+                else if (c === '\n') { row.push(cell); rows.push(row); row = []; cell = ''; }
+                else if (c !== '\r') cell += c;
+            }
+            if (cell !== '' || row.length) { row.push(cell); rows.push(row); }
+            return rows;
+        }
+
+        async function loadBooks() {
+            try {
+                const res = await fetch('books.csv?t=' + Date.now(), { cache: 'no-store' });
+                if (!res.ok) throw new Error(res.status);
+                const seen = new Set(), skipped = [];
+                books = [];
+                parseCsv(await res.text()).slice(1).forEach((r, i) => {
+                    const [accNo = '', title = '', author = '', category = ''] = r.map(x => x.trim());
+                    if (!accNo && !title) return;
+                    if (!accNo || !title || seen.has(accNo)) { skipped.push(i + 2); return; }
+                    seen.add(accNo);
+                    const loan = loans[accNo];
+                    books.push({ id: i + 1, accNo, title, author, category: category || 'Textbook',
+                        status: loan ? 'Borrowed' : 'Available',
+                        borrower: loan ? loan.borrower : '', issueDate: loan ? loan.issueDate : '' });
+                });
+                if (skipped.length) showNotification("Check books.csv", "Skipped rows with a missing or repeated number or title: " + skipped.slice(0, 10).join(', '), false);
+            } catch (e) {
+                showNotification("Books not loaded", "Could not read books.csv. Open the site through GitHub Pages and check the file is beside index.html.", false);
+            }
+            updateDashboardStats(); renderInventory(); renderBorrowed();
+        }
+
+        function openGithubEditor() {
+            const host = location.hostname;
+            if (!host.endsWith('.github.io')) {
+                showNotification("Add books on GitHub", "Edit books.csv in your repository.", false);
+                return;
+            }
+            const owner = host.split('.')[0];
+            const repo = location.pathname.split('/').filter(Boolean)[0];
+            const name = repo && !repo.endsWith('.html') ? repo : host;
+            window.open(`https://github.com/${owner}/${name}/edit/main/books.csv`, '_blank');
+        }
+
+        function backupLoans() {
+            const a = document.createElement('a');
+            a.href = URL.createObjectURL(new Blob([JSON.stringify(loans, null, 2)], { type: 'application/json' }));
+            a.download = 'trc-loans-backup.json';
+            a.click();
+        }
+        function restoreLoans(event) {
+            const file = event.target.files[0];
+            if (!file) return;
+            file.text().then(t => {
+                const data = JSON.parse(t);
+                if (!data || Array.isArray(data) || !Object.values(data).every(l => l && l.borrower)) throw 0;
+                loans = data; saveLoans(); loadBooks();
+            }).catch(() => showNotification("Error", "That is not a loan backup file.", false));
+            event.target.value = '';
+        }
+
+        // Theme Toggle (Maroon & Gold vs Dark Slate)
+        function toggleTheme() {
+            const body = document.body;
+            const themeIcon = document.getElementById('themeIcon');
+            if (body.classList.contains('light-theme')) {
+                body.classList.remove('light-theme');
+                body.style.backgroundColor = '#0f172a';
+                body.style.color = '#f1f5f9';
+                themeIcon.className = "fa-solid fa-sun text-lg text-amber-400";
+            } else {
+                body.classList.add('light-theme');
+                body.style.backgroundColor = '#fdf4f5'; // Soft cozy maroon tint background
+                body.style.color = '#500724';
+                themeIcon.className = "fa-solid fa-moon text-lg text-rose-800";
+            }
+        }
+
+        // Tab Switcher
+        function switchTab(tabId) {
+            document.querySelectorAll('.tab-content').forEach(el => el.classList.add('hidden'));
+            document.querySelectorAll('.tab-btn').forEach(btn => {
+                btn.className = "tab-btn px-4 py-2.5 rounded-xl font-medium text-sm flex items-center space-x-2 transition text-slate-400 hover:bg-slate-800 hover:text-white";
+            });
+
+            document.getElementById(`tab-${tabId}`).classList.remove('hidden');
+            const activeBtn = document.getElementById(`nav-${tabId}`);
+            activeBtn.className = "tab-btn px-4 py-2.5 rounded-xl font-medium text-sm flex items-center space-x-2 transition bg-rose-900 text-white shadow-md";
+
+            if(tabId === 'inventory') renderInventory();
+            if(tabId === 'borrowed') renderBorrowed();
+            if(tabId === 'dashboard') updateDashboardStats();
+            if(tabId === 'history') renderHistory();
+        }
+
+        // Modal Controls
+        function openModal(modalId) {
+            document.getElementById(modalId).classList.remove('hidden');
+        }
+        function closeModal(modalId) {
+            document.getElementById(modalId).classList.add('hidden');
+        }
+        function showNotification(title, message, isSuccess = true) {
+            document.getElementById('notifTitle').innerText = title;
+            document.getElementById('notifMessage').innerText = message;
+            const iconEl = document.getElementById('notifIcon');
+            iconEl.className = isSuccess 
+                ? "w-14 h-14 rounded-2xl bg-emerald-500/10 text-emerald-400 flex items-center justify-center mx-auto text-2xl"
+                : "w-14 h-14 rounded-2xl bg-rose-500/10 text-rose-400 flex items-center justify-center mx-auto text-2xl";
+            iconEl.innerHTML = isSuccess ? '<i class="fa-solid fa-circle-check"></i>' : '<i class="fa-solid fa-circle-exclamation"></i>';
+            openModal('notificationModal');
+        }
+
+        // Dashboard Stats
+        function updateDashboardStats() {
+            const total = books.length;
+            const available = books.filter(b => b.status === 'Available').length;
+            const borrowed = books.filter(b => b.status === 'Borrowed').length;
+            const sinhala = books.filter(b => b.category === 'Sinhala Literature' || /[\u0D80-\u0DFF]/.test(b.title)).length;
+
+            document.getElementById('statTotalBooks').innerText = total;
+            document.getElementById('statAvailable').innerText = available;
+            document.getElementById('statBorrowed').innerText = borrowed;
+            document.getElementById('statSinhala').innerText = sinhala;
+
+            document.getElementById('bookCountBadge').innerText = total;
+            document.getElementById('borrowedCountBadge').innerText = borrowed;
+
+            const select = document.getElementById('quickBorrowBookSelect');
+            select.innerHTML = '<option value="">-- Choose Available Book --</option>';
+            books.filter(b => b.status === 'Available').forEach(b => {
+                select.innerHTML += `<option value="${b.id}">${esc(b.accNo)} - ${esc(b.title)}</option>`;
+            });
+        }
+
+        // Inventory Render
+        function renderInventory() {
+            const query = document.getElementById('searchInput').value.toLowerCase();
+            const categoryFilter = document.getElementById('filterCategory').value;
+            const tbody = document.getElementById('inventoryTableBody');
+            tbody.innerHTML = '';
+
+            const filtered = books.filter(b => {
+                const matchesQuery = b.title.toLowerCase().includes(query) || b.author.toLowerCase().includes(query) || b.accNo.toLowerCase().includes(query);
+                const matchesCat = categoryFilter === 'ALL' || b.category === categoryFilter;
+                return matchesQuery && matchesCat;
+            });
+
+            if (filtered.length === 0) {
+                tbody.innerHTML = `<tr><td colspan="6" class="p-6 text-center text-slate-400">No books found matching your search.</td></tr>`;
+                return;
+            }
+
+            filtered.forEach(b => {
+                const statusBadge = b.status === 'Available'
+                    ? '<span class="px-2.5 py-1 rounded-full text-xs font-semibold bg-emerald-500/10 text-emerald-400">Available</span>'
+                    : '<span class="px-2.5 py-1 rounded-full text-xs font-semibold bg-rose-500/10 text-rose-400">Borrowed</span>';
+
+                tbody.innerHTML += `
+                    <tr class="hover:bg-slate-700/40 transition">
+                        <td class="p-4 font-mono text-xs text-amber-400 font-semibold">${esc(b.accNo)}</td>
+                        <td class="p-4 font-medium">${esc(b.title)}</td>
+                        <td class="p-4 text-slate-300">${esc(b.author)}</td>
+                        <td class="p-4"><span class="px-2 py-1 rounded-lg text-xs bg-slate-700 text-amber-300">${esc(b.category)}</span></td>
+                        <td class="p-4">${statusBadge}</td>
+                        <td class="p-4 text-right space-x-2">
+                            ${b.status === 'Available' 
+                                ? `<button onclick="promptBorrow(${b.id})" class="px-3 py-1 bg-amber-500/10 text-amber-400 hover:bg-amber-500 hover:text-slate-900 rounded-lg text-xs font-medium transition">Issue</button>`
+                                : `<button onclick="returnBook(${b.id})" class="px-3 py-1 bg-emerald-500/10 text-emerald-400 hover:bg-emerald-500 hover:text-slate-900 rounded-lg text-xs font-medium transition">Return</button>`
+                            }
+                        </td>
+                    </tr>
+                `;
+            });
+        }
+
+        // Borrowed Panel Render
+        function renderBorrowed() {
+            const tbody = document.getElementById('borrowedTableBody');
+            tbody.innerHTML = '';
+            const borrowedBooks = books.filter(b => b.status === 'Borrowed');
+
+            if (borrowedBooks.length === 0) {
+                tbody.innerHTML = `<tr><td colspan="5" class="p-6 text-center text-slate-400">No books currently borrowed out. All books are available!</td></tr>`;
+                return;
+            }
+
+            borrowedBooks.forEach(b => {
+                tbody.innerHTML += `
+                    <tr class="hover:bg-slate-700/40 transition">
+                        <td class="p-4 font-medium">${esc(b.title)} <span class="text-xs text-amber-400 font-mono block">(${esc(b.accNo)})</span></td>
+                        <td class="p-4 font-semibold text-rose-300"><i class="fa-solid fa-user-graduate mr-1.5 text-amber-400"></i> ${esc(b.borrower)}</td>
+                        <td class="p-4 text-slate-300 text-xs">${esc(b.issueDate)}</td>
+                        <td class="p-4"><span class="px-2.5 py-1 rounded-full text-xs font-semibold bg-rose-500/10 text-rose-400">Checked Out</span></td>
+                        <td class="p-4 text-right">
+                            <button onclick="returnBook(${b.id})" class="px-3 py-1 bg-gradient-to-r from-emerald-600 to-teal-600 text-white rounded-lg text-xs font-medium shadow-md hover:opacity-90 transition">Mark Returned</button>
+                        </td>
+                    </tr>
+                `;
+            });
+        }
+
+        // Issue and return
+        async function issueBook(book, student) {
+            const ok = await updateLoans(list => {
+                if (list.some(r => r.accNo === book.accNo && !r.returnDate)) return "That book is already issued.";
+                list.push({ accNo: book.accNo, title: book.title, student, issueDate: today(), returnDate: '' });
+            }, 'Issue ' + book.accNo);
+            if (ok) showNotification("Book Issued", `Successfully issued "${book.title}" to ${student}.`);
+            return ok;
+        }
+        function promptBorrow(bookId) {
+            const student = (prompt("Enter Student Name, Class & Details (e.g. Kasun Perera, Grade 10-A):") || '').trim();
+            const book = books.find(b => b.id === bookId);
+            if (student && book) issueBook(book, student);
+        }
+        async function handleQuickBorrow() {
+            const book = books.find(b => b.id == document.getElementById('quickBorrowBookSelect').value);
+            const input = document.getElementById('quickBorrowStudent');
+            const student = input.value.trim();
+            if (!book || !student) { showNotification("Error", "Please select an available book and enter student details.", false); return; }
+            if (await issueBook(book, student)) input.value = '';
+        }
+        async function returnBook(bookId) {
+            const book = books.find(b => b.id === bookId);
+            if (!book) return;
+            const ok = await updateLoans(list => {
+                const r = list.find(r => r.accNo === book.accNo && !r.returnDate);
+                if (!r) return "That book was already returned.";
+                r.returnDate = today();
+            }, 'Return ' + book.accNo);
+            if (ok) showNotification("Book Returned", `"${book.title}" has been successfully returned to the library.`);
+        }
+
+        // Particle Background Animation
+        const canvas = document.getElementById('bgCanvas');
+        const ctx = canvas.getContext('2d');
+        let particles = [];
+
+        function resizeCanvas() {
+            canvas.width = window.innerWidth;
+            canvas.height = window.innerHeight;
+        }
+        window.addEventListener('resize', resizeCanvas);
+        resizeCanvas();
+
+        for (let i = 0; i < 45; i++) {
+            particles.push({
+                x: Math.random() * canvas.width,
+                y: Math.random() * canvas.height,
+                radius: Math.random() * 2 + 1,
+                vx: (Math.random() - 0.5) * 0.4,
+                vy: (Math.random() - 0.5) * 0.4
+            });
+        }
+
+        function animateParticles() {
+            ctx.clearRect(0, 0, canvas.width, canvas.height);
+            ctx.fillStyle = 'rgba(234, 179, 8, 0.35)';
+
+            particles.forEach(p => {
+                p.x += p.vx;
+                p.y += p.vy;
+                if (p.x < 0 || p.x > canvas.width) p.vx *= -1;
+                if (p.y < 0 || p.y > canvas.height) p.vy *= -1;
+
+                ctx.beginPath();
+                ctx.arc(p.x, p.y, p.radius, 0, Math.PI * 2);
+                ctx.fill();
+            });
+            requestAnimationFrame(animateParticles);
+        }
+        animateParticles();
+
+        window.onload = async function() { await loadBooks(); renderHistory(); await loadLoans(); };
+    </script>
+</body>
+</html>
